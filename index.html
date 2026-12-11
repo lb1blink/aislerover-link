@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Link AisleRover to Alexa</title>
+<style>
+  body { font: 17px -apple-system, system-ui, sans-serif; max-width: 420px; margin: 40px auto; padding: 0 20px; color: #111; }
+  input { font-size: 30px; letter-spacing: 8px; width: 100%; padding: 10px; text-align: center;
+          border: 1px solid #bbb; border-radius: 10px; box-sizing: border-box; }
+  button { font-size: 18px; width: 100%; padding: 14px; margin-top: 14px; border: 0; border-radius: 10px;
+           background: #1a7f37; color: #fff; }
+  button:disabled { opacity: .5; }
+  .err { color: #b00020; min-height: 1.3em; }
+  .muted { color: #666; font-size: 14px; }
+  @media (prefers-color-scheme: dark) { body { background: #000; color: #eee; } input { background: #111; color: #eee; border-color: #444; } }
+</style>
+</head>
+<body>
+<h2>Link AisleRover</h2>
+<p>On your iPhone, open <b>AisleRover ▸ Settings ▸ Alexa</b> and tap <b>Get Link Code</b>. Type the 6 digits here.</p>
+<form id="f">
+  <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" autofocus>
+  <p class="err" id="err"></p>
+  <button id="go" type="submit">Link</button>
+</form>
+<p class="muted">Alexa can then add to and read your household's shopping list. Unlink any time in AisleRover or the Alexa app.
+Nothing typed here is kept by this page.</p>
+<script>
+  // The only thing to set: your Supabase project's function address.
+  const FUNCTION_URL = "https://ztoneiziyobkxlppvpxh.supabase.co/functions/v1/alexa/link";
+
+  const q = new URLSearchParams(location.search);
+  const err = document.getElementById("err"), go = document.getElementById("go");
+  if (!q.get("redirect_uri") || !q.get("client_id")) {
+    err.textContent = "Open this page from the Alexa app (Skills ▸ AisleRover ▸ Link Account).";
+    go.disabled = true;
+  }
+  document.getElementById("f").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const code = document.getElementById("code").value.replace(/\D/g, "");
+    if (code.length !== 6) { err.textContent = "Type all 6 digits."; return; }
+    go.disabled = true; err.textContent = "";
+    try {
+      const r = await fetch(FUNCTION_URL, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, client_id: q.get("client_id"), redirect_uri: q.get("redirect_uri"), state: q.get("state") || "" }),
+      });
+      const j = await r.json();
+      if (j.redirect) { location.replace(j.redirect); return; }
+      err.textContent = j.error === "bad_code"
+        ? "That code didn't work. Codes last 10 minutes and work once — get a new one in the app."
+        : "This page was opened incorrectly. Start again from the Alexa app.";
+    } catch {
+      err.textContent = "Couldn't reach AisleRover. Check your connection and try again.";
+    }
+    go.disabled = false;
+  });
+</script>
+</body>
+</html>
